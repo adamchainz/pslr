@@ -7,6 +7,8 @@ Unreleased
 
 * Drop Python 3.10 support.
 
+  `PR #5 <https://github.com/adamchainz/pslr/pull/5>`__.
+
 * Update Public Suffix List data: 372 rules added, 55 rules removed.
 
   `PR #8 <https://github.com/adamchainz/pslr/pull/8>`__.
