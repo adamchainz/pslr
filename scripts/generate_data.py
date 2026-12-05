@@ -5,8 +5,9 @@
 Generate the static Rust data table (src/data.rs) for pslr, by
 downloading the Public Suffix List direct from its source at
 publicsuffix.org and compiling it into a trie over domain labels.
-Also vendors the list's own test data (tests/data/test_psl.txt), direct
-from its source repository.
+The downloaded list is vendored (scripts/public_suffix_list.dat), as is
+the list's own test data (tests/data/test_psl.txt), direct from its
+source repository.
 
 Rules are parsed like the publicsuffixlist package
 (https://github.com/ko-zu/psl): lowercased, taking the first
@@ -14,6 +15,10 @@ space-separated token of each line, with a punycoded variant of every
 internationalized rule generated with Python's "idna" codec, so that
 Unicode and punycode domains both match. Rules in the list's ICANN
 section also set a second group of trie flags, for icann_only lookups.
+
+Counts of rules added or removed since the vendored list are noted in a
+changelog entry (docs/changelog.rst), under a "Pending" section that is
+created if not present.
 
 Run with:
 
@@ -23,6 +28,7 @@ Run with:
 from __future__ import annotations
 
 import hashlib
+import re
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -40,16 +46,28 @@ EXCEPTION = 4
 ICANN_SHIFT = 3
 
 SCRIPTS_DIR = Path(__file__).parent
+PSL_DATA = SCRIPTS_DIR / "public_suffix_list.dat"
 RUST_SRC = SCRIPTS_DIR.parent / "src"
 TEST_DATA = SCRIPTS_DIR.parent / "tests" / "data" / "test_psl.txt"
+CHANGELOG = SCRIPTS_DIR.parent / "docs" / "changelog.rst"
 
 
 def main() -> None:
     print("Downloading and compiling the Public Suffix List...")
+    old_rules = parse_rules(PSL_DATA.read_text(encoding="utf-8"))
     text = download(PSL_URL)
+    PSL_DATA.write_text(text, encoding="utf-8")
     rules = parse_rules(text)
     checksum = hashlib.sha256(text.encode()).hexdigest()
     write_data_rs(rules, checksum)
+
+    added = rules.keys() - old_rules.keys()
+    removed = old_rules.keys() - rules.keys()
+    update_changelog(added, removed)
+    if added or removed:
+        print(f"Changelog note added: {len(added)} new rules, {len(removed)} removed.")
+    else:
+        print("No rule changes.")
 
     test_data = download(TEST_PSL_URL)
     TEST_DATA.write_text(test_data, encoding="utf-8")
@@ -208,6 +226,38 @@ def write_data_rs(rules: dict[str, bool], checksum: str) -> None:
         f"pool {len(pool.data.encode())} bytes, "
         f"{len(nodes)} trie nodes, {len(edges)} edges."
     )
+
+
+def update_changelog(added: set[str], removed: set[str]) -> None:
+    if not added and not removed:
+        return
+
+    def count(n: int) -> str:
+        return "1 rule" if n == 1 else f"{n} rules"
+
+    counts = []
+    if added:
+        counts.append(f"{count(len(added))} added")
+    if removed:
+        counts.append(f"{count(len(removed))} removed")
+    entry = f"* Update Public Suffix List data: {', '.join(counts)}.\n\n"
+
+    content = CHANGELOG.read_text(encoding="utf-8")
+
+    pending_header = "Pending\n-------\n"
+    if pending_header not in content:
+        title_end = re.search(r"=========\nChangelog\n=========\n\n", content)
+        assert title_end
+        pos = title_end.end()
+        content = content[:pos] + pending_header + "\n" + content[pos:]
+
+    versioned = re.search(r"\n\d+\.\d+\.\d+ \(\d{4}-\d{2}-\d{2}\)\n", content)
+    assert versioned
+    content = (
+        content[: versioned.start() + 1] + entry + content[versioned.start() + 1 :]
+    )
+
+    CHANGELOG.write_text(content, encoding="utf-8")
 
 
 if __name__ == "__main__":
