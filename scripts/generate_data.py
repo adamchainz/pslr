@@ -17,8 +17,8 @@ Unicode and punycode domains both match. Rules in the list's ICANN
 section also set a second group of trie flags, for icann_only lookups.
 
 Counts of rules added or removed since the vendored list are noted in a
-changelog entry (docs/changelog.rst), under a "Pending" section that is
-created if not present.
+changelog entry (docs/changelog.rst), under a "Pending" or "Unreleased"
+section, with a "Pending" section created if neither is present.
 
 Run with:
 
@@ -245,7 +245,7 @@ def update_changelog(added: set[str], removed: set[str]) -> None:
     content = CHANGELOG.read_text(encoding="utf-8")
 
     pending_header = "Pending\n-------\n"
-    if pending_header not in content:
+    if not re.search(r"^(Pending|Unreleased)\n-+\n", content, re.MULTILINE):
         title_end = re.search(r"=========\nChangelog\n=========\n\n", content)
         assert title_end
         pos = title_end.end()
