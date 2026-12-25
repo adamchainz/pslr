@@ -2,6 +2,11 @@
 Changelog
 =========
 
+Pending
+-------
+
+* Update Public Suffix List data: 92 rules added, 11 rules removed.
+
 1.1.0 (2026-12-06)
 ------------------
 
